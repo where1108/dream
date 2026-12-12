@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星梦智能助手</title>
+<style>
+  /* ========== 主题变量与背景 ========== */
+  :root {
+    color-scheme: dark;
+    --bg-0: #05071c;
+    --bg-1: #0c1036;
+    --bg-2: #1c1450;
+    --accent-a: #8b7cff;   /* 星紫 */
+    --accent-b: #4dc3ff;   /* 星蓝 */
+    --accent-c: #ff8ad4;   /* 星粉 */
+    --gold: #ffd98a;
+    --text: #e9eaff;
+    --muted: #9aa0cf;
+    --card-bg: rgba(21, 24, 66, 0.55);
+    --card-border: rgba(160, 160, 255, 0.16);
+    --radius: 18px;
+    --font-display: "STKaiti", "KaiTi", "Kaiti SC", "楷体", "Songti SC", serif;
+    --font-body: "PingFang SC", "Microsoft YaHei", "微软雅黑", "Noto Sans SC", sans-serif;
+    --danger: #ff7a9c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: var(--font-body);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(139, 124, 255, 0.22), transparent 60%),
+      radial-gradient(900px 520px at 12% 108%, rgba(77, 195, 255, 0.16), transparent 55%),
+      radial-gradient(700px 400px at 50% 50%, rgba(255, 138, 212, 0.06), transparent 60%),
+      linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 45%, var(--bg-2) 100%);
+    background-attachment: fixed;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* 星云与星光 */
+  .nebula {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(420px 300px at 22% 30%, rgba(139, 124, 255, 0.13), transparent 70%),
+      radial-gradient(380px 280px at 75% 65%, rgba(77, 195, 255, 0.11), transparent 70%);
+    filter: blur(2px);
+    animation: drift 26s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(24px, -18px, 0); } }
+  .star {
+    position: fixed; z-index: 0; width: 2px; height: 2px; border-radius: 50%;
+    background: #fff; pointer-events: none;
+    animation: twinkle 3.4s ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.12; transform: scale(0.8); }
+    50%      { opacity: 0.85; transform: scale(1.2); }
+  }
+
+  /* ========== 视图切换 ========== */
+  .view { position: relative; z-index: 1; }
+  .hidden-view { display: none !important; }
+
+  /* ========== 登录 / 注册 ========== */
+  #viewAuth {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .auth-card {
+    width: min(400px, 92vw);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 36px 32px 30px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 18px 60px rgba(10, 10, 40, 0.5);
+  }
+  .auth-title {
+    font-family: var(--font-display);
+    font-size: 32px; letter-spacing: 5px; text-align: center;
+    margin-bottom: 6px;
+    background: linear-gradient(120deg, #ffffff 10%, var(--accent-c) 50%, var(--accent-b) 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .auth-sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+
+  .form-error {
+    display: none;
+    margin-bottom: 16px; padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255, 122, 156, 0.12);
+    border: 1px solid rgba(255, 122, 156, 0.4);
+    color: var(--danger); font-size: 14px;
+  }
+  .form-error.show { display: block; }
+
+  .field { margin-bottom: 15px; }
+  .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .field-wrap { position: relative; }
+  .field input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(8, 10, 34, 0.6);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: 15px; font-family: inherit;
+    outline: none; transition: border-color 0.25s, box-shadow 0.25s;
+  }
+  .field input:focus { border-color: var(--accent-a); box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.15); }
+  .field input.invalid { border-color: var(--danger); }
+  .eye {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 13px; padding: 4px 6px; font-family: inherit;
+  }
+  .eye:hover { color: var(--text); }
+  .field-error { display: none; color: var(--danger); font-size: 13px; margin-top: 5px; }
+  .field-error.show { display: block; }
+
+  .submit-btn {
+    width: 100%; margin-top: 8px;
+    padding: 13px;
+    border: none; border-radius: 12px;
+    font-size: 17px; letter-spacing: 6px; font-family: var(--font-display);
+    color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    transition: opacity 0.25s, transform 0.15s;
+  }
+  .submit-btn:hover { opacity: 0.92; }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .auth-switch { text-align: center; margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .auth-switch a { color: var(--accent-b); text-decoration: none; cursor: pointer; }
+  .auth-switch a:hover { text-decoration: underline; }
+
+  /* ========== 导航首屏 ========== */
+  #viewNav .topbar {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; justify-content: flex-end; align-items: center;
+    padding: 16px 26px;
+  }
+  .user-area { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: 999px;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    font-size: 14px;
+  }
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 18px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--card-border);
+    color: var(--text); font-size: 14px; font-family: inherit;
+    cursor: pointer; text-decoration: none; transition: all 0.25s;
+  }
+  .btn-ghost:hover { border-color: var(--accent-a); background: rgba(139, 124, 255, 0.12); }
+
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 28px;
+    padding: 90px 24px 60px;
+    text-align: center;
+  }
+  .site-title {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 7.5vw, 68px);
+    letter-spacing: 6px; font-weight: 700;
+    background: linear-gradient(120deg, #ffffff 10%, var(--accent-c) 45%, var(--accent-b) 80%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 42px rgba(139, 124, 255, 0.35);
+    margin-bottom: 18px;
+  }
+  .nav-btn {
+    width: min(320px, 82vw);
+    padding: 18px 30px;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-family: var(--font-display); font-size: 21px; letter-spacing: 3px;
+    color: var(--text); text-decoration: none;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+  }
+  .nav-btn:hover {
+    transform: translateY(-3px);
+    border-color: rgba(139, 124, 255, 0.6);
+    box-shadow: 0 12px 34px rgba(80, 70, 200, 0.35);
+  }
+  .nav-btn .icon { font-size: 24px; }
+  .nav-btn.zodiac:hover { border-color: rgba(255, 138, 212, 0.6); box-shadow: 0 12px 34px rgba(200, 70, 160, 0.3); }
+
+  /* ========== 功能视图 ========== */
+  #viewApp { padding: 24px clamp(14px, 4vw, 44px) 40px; max-width: 1080px; margin: 0 auto; }
+
+  .app-topbar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+    margin-bottom: 22px;
+  }
+  .brand {
+    font-family: var(--font-display); font-size: 20px; letter-spacing: 2px;
+    cursor: pointer; margin-right: auto;
+  }
+  .brand:hover { color: var(--accent-b); }
+  .tab {
+    padding: 9px 20px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--card-border);
+    color: var(--muted); font-size: 15px; font-family: inherit;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .tab:hover { color: var(--text); border-color: rgba(139, 124, 255, 0.5); }
+  .tab.active {
+    color: #fff; border-color: transparent;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  }
+
+  .panel { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .panel-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: clamp(20px, 3.5vw, 34px);
+    backdrop-filter: blur(6px);
+    margin-bottom: 20px;
+  }
+  .panel-card h2 {
+    font-family: var(--font-display); font-size: 26px; letter-spacing: 3px;
+    margin-bottom: 6px;
+  }
+  .hint { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  .deco { margin-right: 6px; }
+
+  /* 星座分析 */
+  .zodiac-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+  .zodiac-form input[type="date"] {
+    flex: 1; min-width: 200px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(8, 10, 34, 0.6);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: 15px; font-family: inherit;
+    outline: none;
+  }
+  .zodiac-form input[type="date"]:focus { border-color: var(--accent-a); }
+  .btn {
+    padding: 12px 26px;
+    border: none; border-radius: 12px;
+    font-size: 15px; letter-spacing: 2px; font-family: inherit;
+    color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    transition: opacity 0.25s, transform 0.15s;
+  }
+  .btn:hover { opacity: 0.92; }
+  .btn:active { transform: scale(0.97); }
+
+  .quick-title { color: var(--muted); font-size: 14px; margin: 6px 0 12px; text-align: center; }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .pill {
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(8, 10, 34, 0.5);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: 14px; font-family: inherit;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .pill:hover {
+    border-color: rgba(255, 138, 212, 0.6);
+    background: rgba(139, 124, 255, 0.15);
+    transform: translateY(-2px);
+  }
+
+  .result-card {
+    background: rgba(8, 10, 34, 0.55);
+    border: 1px solid rgba(139, 124, 255, 0.35);
+    border-radius: var(--radius);
+    padding: clamp(18px, 3vw, 30px);
+    animation: fadeIn 0.4s ease;
+  }
+  .result-card h3 {
+    font-family: var(--font-display); font-size: 24px; letter-spacing: 2px;
+    margin-bottom: 16px; color: var(--gold);
+  }
+  .result-card h3 small { color: var(--muted); font-size: 14px; margin-left: 10px; letter-spacing: 0; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .info-block {
+    background: rgba(21, 24, 66, 0.6);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .info-block h4 { font-size: 15px; margin-bottom: 6px; color: var(--accent-b); }
+  .info-block p { font-size: 14px; color: var(--text); }
+
+  /* 解梦 */
+  .dream-form textarea {
+    width: 100%; min-height: 110px; resize: vertical;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(8, 10, 34, 0.6);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: 15px; font-family: inherit;
+    outline: none; margin-bottom: 14px;
+  }
+  .dream-form textarea:focus { border-color: var(--accent-a); }
+  .dream-echo { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .dream-item {
+    background: rgba(21, 24, 66, 0.6);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .dream-item h4 { font-size: 15px; color: var(--accent-c); margin-bottom: 6px; }
+  .dream-item p { font-size: 14px; }
+  .dream-tip { color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+  /* 历史记录 */
+  .h-filters { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .h-filter {
+    padding: 8px 16px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--card-border);
+    color: var(--muted); font-size: 14px; font-family: inherit;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .h-filter:hover { color: var(--text); }
+  .h-filter.active { color: #fff; background: linear-gradient(135deg, var(--accent-a), var(--accent-b)); border-color: transparent; }
+  .h-clear { margin-left: auto; }
+  .h-item {
+    display: flex; align-items: center; gap: 14px;
+    background: rgba(21, 24, 66, 0.6);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+  .h-badge {
+    flex: none; width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; font-size: 20px;
+    background: rgba(139, 124, 255, 0.15);
+    border: 1px solid var(--card-border);
+  }
+  .h-body { flex: 1; min-width: 0; }
+  .h-title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-del {
+    flex: none; width: 28px; height: 28px;
+    border-radius: 50%;
+    background: transparent; border: 1px solid var(--card-border);
+    color: var(--muted); font-size: 13px;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .h-del:hover { color: var(--danger); border-color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 10px 6px; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%) translateY(20px);
+    background: rgba(21, 24, 66, 0.92);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: 14px;
+    padding: 10px 22px; border-radius: 999px;
+    opacity: 0; pointer-events: none; z-index: 99;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px) {
+    #viewNav .topbar { padding: 12px 14px; }
+    .site-title { letter-spacing: 3px; }
+    .brand { width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <div class="nebula"></div>
+  <div class="star" style="left: 12%; top: 22%; animation-delay: 0.2s;"></div>
+  <div class="star" style="left: 78%; top: 14%; animation-delay: 1.1s;"></div>
+  <div class="star" style="left: 86%; top: 58%; animation-delay: 0.6s;"></div>
+  <div class="star" style="left: 8%;  top: 68%; animation-delay: 1.7s;"></div>
+  <div class="star" style="left: 32%; top: 8%;  animation-delay: 2.3s;"></div>
+  <div class="star" style="left: 62%; top: 82%; animation-delay: 0.9s;"></div>
+  <div class="star" style="left: 44%; top: 90%; animation-delay: 1.4s;"></div>
+  <div class="star" style="left: 92%; top: 34%; animation-delay: 2.8s;"></div>
+  <div class="star" style="left: 55%; top: 45%; animation-delay: 0.4s;"></div>
+
+  <!-- ========== 视图一：登录 / 注册（未登录显示） ========== -->
+  <section id="viewAuth" class="view">
+    <!-- 登录卡片 -->
+    <div class="auth-card" id="loginCard">
+      <h1 class="auth-title">登录</h1>
+      <p class="auth-sub">星梦智能助手 · 欢迎回来</p>
+      <div class="form-error" id="loginFormError" role="alert">用户名或密码错误</div>
+      <div class="field">
+        <label for="loginName">用户名</label>
+        <div class="field-wrap"><input id="loginName" type="text" autocomplete="username" placeholder="请输入用户名"></div>
+        <p class="field-error" id="loginNameError">请输入用户名</p>
+      </div>
+      <div class="field">
+        <label for="loginPass">密码</label>
+        <div class="field-wrap">
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码">
+          <button class="eye" type="button" data-target="loginPass" aria-label="显示或隐藏密码">👁 显示</button>
+        </div>
+        <p class="field-error" id="loginPassError">请输入密码</p>
+      </div>
+      <button class="submit-btn" id="loginBtn" type="button">登 录</button>
+      <p class="auth-switch">还没有账号？<a id="goRegister">去注册</a></p>
+    </div>
+
+    <!-- 注册卡片 -->
+    <div class="auth-card hidden-view" id="registerCard">
+      <h1 class="auth-title">注册</h1>
+      <p class="auth-sub">创建账号，开启你的星梦之旅</p>
+      <div class="field">
+        <label for="regName">用户名</label>
+        <div class="field-wrap"><input id="regName" type="text" autocomplete="username" placeholder="至少2个字符，仅限字母、汉字、数字"></div>
+        <p class="field-error" id="regNameError"></p>
+      </div>
+      <div class="field">
+        <label for="regEmail">邮箱（选填）</label>
+        <div class="field-wrap"><input id="regEmail" type="text" autocomplete="email" placeholder="选填；填写后作为唯一标识，区分大小写"></div>
+        <p class="field-error" id="regEmailError"></p>
+      </div>
+      <div class="field">
+        <label for="regPass">密码</label>
+        <div class="field-wrap">
+          <input id="regPass" type="password" autocomplete="new-password" placeholder="6-20个字符，须包含字母和数字">
+          <button class="eye" type="button" data-target="regPass" aria-label="显示或隐藏密码">👁 显示</button>
+        </div>
+        <p class="field-error" id="regPassError"></p>
+      </div>
+      <div class="field">
+        <label for="regPass2">确认密码</label>
+        <div class="field-wrap">
+          <input id="regPass2" type="password" autocomplete="new-password" placeholder="请再次输入密码">
+          <button class="eye" type="button" data-target="regPass2" aria-label="显示或隐藏密码">👁 显示</button>
+        </div>
+        <p class="field-error" id="regPass2Error"></p>
+      </div>
+      <button class="submit-btn" id="regBtn" type="button">注 册</button>
+      <p class="auth-switch">已有账号？<a id="goLogin">去登录</a></p>
+    </div>
+  </section>
+
+  <!-- ========== 视图二：导航首屏（登录后首屏） ========== -->
+  <section id="viewNav" class="view hidden-view">
+    <div class="topbar">
+      <div class="user-area" id="navUserArea"></div>
+    </div>
+    <div class="hero">
+      <h1 class="site-title">星梦智能助手</h1>
+      <button class="nav-btn zodiac" id="navZodiac" type="button"><span class="icon">♈</span>星座星盘分析</button>
+      <button class="nav-btn" id="navDream" type="button"><span class="icon">💭</span>周公解梦</button>
+    </div>
+  </section>
+
+  <!-- ========== 视图三：功能视图（星座 / 解梦 / 历史） ========== -->
+  <section id="viewApp" class="view hidden-view">
+    <div class="app-topbar">
+      <span class="brand" id="brandHome">🌠 星梦助手</span>
+      <button class="tab active" data-tab="zodiac" type="button" role="tab" aria-selected="true">♈ 星座分析</button>
+      <button class="tab" data-tab="dream" type="button" role="tab" aria-selected="false">💭 周公解梦</button>
+      <button class="tab" data-tab="history" type="button" role="tab" aria-selected="false">📜 历史记录</button>
+      <div class="user-area" id="appUserArea"></div>
+    </div>
+
+    <!-- 星座分析 -->
+    <div class="panel" id="panel-zodiac" role="tabpanel" aria-label="星座分析">
+      <div class="panel-card">
+        <h2><span class="deco">♈</span>你的星座密码</h2>
+        <p class="hint">输入出生日期，解锁性格、爱情、事业与幸运密码；也可以直接点击下方星座速览</p>
+        <div class="zodiac-form">
+          <input type="date" id="birthDate" aria-label="出生日期">
+          <button class="btn" id="zodiacBtn" type="button">开始分析</button>
+        </div>
+        <p class="quick-title">—— 十二星座速览 ——</p>
+        <div class="pills" id="zodiacPills"></div>
+      </div>
+      <div id="zodiacResult"></div>
+    </div>
+
+    <!-- 周公解梦 -->
+    <div class="panel hidden-view" id="panel-dream" role="tabpanel" aria-label="周公解梦">
+      <div class="panel-card">
+        <h2><span class="deco">💭</span>周公解梦</h2>
+        <p class="hint">描述你梦见了什么，为你解析梦境背后的民俗寓意</p>
+        <div class="dream-form">
+          <textarea id="dreamText" placeholder="例：我梦见一条大蛇缠着我，怎么甩都甩不开……"></textarea>
+          <button class="btn" id="dreamBtn" type="button">解梦一下</button>
+        </div>
+      </div>
+      <div id="dreamResult"></div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div class="panel hidden-view" id="panel-history" role="tabpanel" aria-label="历史记录">
+      <div class="panel-card">
+        <h2><span class="deco">📜</span>历史记录</h2>
+        <p class="hint">最近的星座查询与解梦记录，仅登录用户可见、仅保存在本地浏览器中</p>
+        <div class="h-filters">
+          <button class="h-filter active" data-filter="all" type="button">全部</button>
+          <button class="h-filter" data-filter="zodiac" type="button">♈ 星座</button>
+          <button class="h-filter" data-filter="dream" type="button">💭 解梦</button>
+          <button class="h-filter h-clear" id="clearHistory" type="button">🧹 清空全部</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <footer>
+      <p>本页面为娱乐性质作品：星座分析基于流行占星文化的趣味概括，梦境解析取材于民俗"周公解梦"与常见心理学隐喻，均<b>不具备科学依据</b>，请勿作为医疗、投资、感情等任何现实决策的依据。</p>
+      <p style="margin-top:6px">你的命运，永远握在自己手中 ✨</p>
+    </footer>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+ *  零、通用工具与数据层（localStorage 模拟用户体系）
+ * ============================================================ */
+var USERS_KEY = 'xingyu_users';                 // 用户表：[{username, password, email, createdAt}]
+var CURRENT_KEY = 'xingyu_current_user';        // 会话级登录态（sessionStorage）
+var HKEY = 'xingyu_mengjie_history_v1';         // 历史记录（本地）
+var MAX_HISTORY = 50;
+
+function $(sel) { return document.querySelector(sel); }
+function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function loadUsers() {
+  try {
+    var list = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) { return []; }
+}
+function saveUsers(list) {
+  try { localStorage.setItem(USERS_KEY, JSON.stringify(list)); }
+  catch (e) { toast('保存失败：浏览器存储不可用'); }
+}
+
+var toastTimer = null;
+function toast(msg) {
+  var el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+
+function formatTime(ts) {
+  var d = new Date(ts), now = new Date();
+  var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (d.toDateString() === now.toDateString()) return '今天 ' + hm;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+
+/* ============================================================
+ *  一、视图切换（登录注册 / 导航首屏 / 功能视图）
+ * ============================================================ */
+function showView(name) {
+  ['viewAuth', 'viewNav', 'viewApp'].forEach(function (id) {
+    $('#' + id).classList.toggle('hidden-view', id !== 'view' + name.charAt(0).toUpperCase() + name.slice(1));
+  });
+  window.scrollTo(0, 0);
+}
+
+function renderUserAreas() {
+  var user = sessionStorage.getItem(CURRENT_KEY);
+  var html = user
+    ? '<span class="user-chip">🌠 ' + escapeHtml(user) + '</span><button class="btn-ghost" data-logout type="button">退出</button>'
+    : '';
+  $('#navUserArea').innerHTML = html;
+  $('#appUserArea').innerHTML = html;
+  $all('[data-logout]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      sessionStorage.removeItem(CURRENT_KEY);   /* 仅清除登录态，不删任何本地数据 */
+      showView('Auth');
+      $('#loginFormError').classList.remove('show');
+      toast('已退出登录');
+    });
+  });
+}
+
+/* ============================================================
+ *  二、登录 / 注册卡片切换 + 登录逻辑
+ * ============================================================ */
+$('#goRegister').addEventListener('click', function () {
+  $('#loginCard').classList.add('hidden-view');
+  $('#registerCard').classList.remove('hidden-view');
+});
+$('#goLogin').addEventListener('click', function () {
+  $('#registerCard').classList.add('hidden-view');
+  $('#loginCard').classList.remove('hidden-view');
+});
+
+/* 密码显示/隐藏切换（登录+注册共用） */
+$all('.eye').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var input = document.getElementById(b.dataset.target);
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    b.textContent = show ? '🙈 隐藏' : '👁 显示';
+  });
+});
+
+(function () {
+  var nameI = $('#loginName'), passI = $('#loginPass');
+  var nameErr = $('#loginNameError'), passErr = $('#loginPassError'), formErr = $('#loginFormError');
+  var btn = $('#loginBtn');
+
+  nameI.addEventListener('input', function () {
+    nameI.classList.remove('invalid'); nameErr.classList.remove('show'); formErr.classList.remove('show');
+  });
+  passI.addEventListener('input', function () {
+    passI.classList.remove('invalid'); passErr.classList.remove('show'); formErr.classList.remove('show');
+  });
+
+  function doLogin() {
+    var name = nameI.value.trim();
+    var pass = passI.value;
+
+    /* 空值校验：不发起登录请求 */
+    if (!name) { nameI.classList.add('invalid'); nameErr.classList.add('show'); nameI.focus(); return; }
+    if (!pass) { passI.classList.add('invalid'); passErr.classList.add('show'); passI.focus(); return; }
+
+    /* 防重复提交 */
+    btn.disabled = true;
+    btn.textContent = '登录中…';
+
+    /* 模拟请求延迟；比对区分大小写（与注册规则一致） */
+    setTimeout(function () {
+      var user = loadUsers().find(function (u) { return u.username === name; });
+      if (!user || user.password !== pass) {
+        /* 统一提示，不区分用户名不存在还是密码错误 */
+        formErr.classList.add('show');
+        btn.disabled = false;
+        btn.textContent = '登 录';
+        return;
+      }
+      /* 会话级登录态：sessionStorage，关浏览器即失效 */
+      sessionStorage.setItem(CURRENT_KEY, user.username);
+      renderUserAreas();
+      showView('Nav');
+      btn.disabled = false;
+      btn.textContent = '登 录';
+      toast('登录成功，欢迎回来 🌙');
+    }, 400);
+  }
+
+  $('#loginBtn').addEventListener('click', doLogin);
+  passI.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  nameI.addEventListener('keydown', function (e) { if (e.key === 'Enter') passI.focus(); });
+})();
+
+/* ============================================================
+ *  三、注册逻辑（实时校验 + 查重，区分大小写）
+ * ============================================================ */
+(function () {
+  var nameI = $('#regName'), emailI = $('#regEmail'), passI = $('#regPass'), pass2I = $('#regPass2');
+  var nameErr = $('#regNameError'), emailErr = $('#regEmailError'), passErr = $('#regPassError'), pass2Err = $('#regPass2Error');
+  var btn = $('#regBtn');
+
+  var reUsername = /^[A-Za-z0-9一-龥]{2,}$/;
+  var reEmail    = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var rePassword = /^(?=.*[A-Za-z])(?=.*\d).{6,20}$/;
+
+  function vUsername() {
+    var v = nameI.value.trim();
+    if (!v) return '请输入用户名';
+    if (!reUsername.test(v)) return '用户名至少2个字符，仅限字母、汉字、数字';
+    if (loadUsers().some(function (u) { return u.username === v; })) return '用户名已存在';
+    return '';
+  }
+  function vEmail() {
+    var v = emailI.value.trim();
+    /* 邮箱非必填：留空直接通过；填写时才校验格式与唯一性 */
+    if (!v) return '';
+    if (!reEmail.test(v)) return '请输入正确的邮箱地址';
+    if (loadUsers().some(function (u) { return u.email === v; })) return '邮箱已被注册';
+    return '';
+  }
+  function vPassword() {
+    var v = passI.value;
+    if (!v) return '请输入密码';
+    if (!rePassword.test(v)) return '密码需为6-20个字符，且必须包含字母和数字';
+    return '';
+  }
+  function vConfirm() {
+    var v = pass2I.value;
+    if (!v) return '请再次输入密码';
+    if (v !== passI.value) return '密码不一致，请重新输入';
+    return '';
+  }
+
+  function showErr(input, errEl, msg) {
+    input.classList.toggle('invalid', !!msg);
+    if (msg) { errEl.textContent = msg; errEl.classList.add('show'); }
+    else { errEl.classList.remove('show'); }
+    return msg;
+  }
+
+  /* 实时校验：失焦触发 */
+  nameI.addEventListener('blur',  function () { showErr(nameI,  nameErr,  vUsername()); });
+  emailI.addEventListener('blur', function () { showErr(emailI, emailErr, vEmail()); });
+  passI.addEventListener('blur',  function () { showErr(passI,  passErr,  vPassword()); });
+  pass2I.addEventListener('blur', function () { showErr(pass2I, pass2Err, vConfirm()); });
+
+  nameI.addEventListener('input',  function () { showErr(nameI,  nameErr,  ''); });
+  emailI.addEventListener('input', function () { showErr(emailI, emailErr, ''); });
+  passI.addEventListener('input',  function () {
+    showErr(passI, passErr, '');
+    if (pass2I.value) showErr(pass2I, pass2Err, vConfirm());
+  });
+  pass2I.addEventListener('input', function () { showErr(pass2I, pass2Err, ''); });
+
+  function doRegister() {
+    /* 提交时按「用户名 → 邮箱 → 密码 → 确认密码」顺序校验，提示首个错误 */
+    var e;
+    if ((e = showErr(nameI,  nameErr,  vUsername()))) { nameI.focus();  return; }
+    if ((e = showErr(emailI, emailErr, vEmail())))    { emailI.focus(); return; }
+    if ((e = showErr(passI,  passErr,  vPassword()))) { passI.focus();  return; }
+    if ((e = showErr(pass2I, pass2Err, vConfirm())))  { pass2I.focus(); return; }
+
+    btn.disabled = true;
+    btn.textContent = '注册中…';
+
+    setTimeout(function () {
+      var users = loadUsers();
+      users.push({
+        username: nameI.value.trim(),
+        password: passI.value,
+        email:    emailI.value.trim(),
+        createdAt: Date.now()
+      });
+      saveUsers(users);
+
+      /* 注册成功 → 切回登录卡片并自动带入用户名 */
+      $('#registerCard').classList.add('hidden-view');
+      $('#loginCard').classList.remove('hidden-view');
+      $('#loginName').value = nameI.value.trim();
+      $('#loginPass').value = '';
+      $('#loginPass').focus();
+
+      btn.disabled = false;
+      btn.textContent = '注 册';
+      nameI.value = ''; emailI.value = ''; passI.value = ''; pass2I.value = '';
+      $all('.field-error').forEach(function (el) { el.classList.remove('show'); });
+      toast('注册成功，请登录 ✨');
+    }, 400);
+  }
+
+  $('#regBtn').addEventListener('click', doRegister);
+  pass2I.addEventListener('keydown', function (e) { if (e.key === 'Enter') doRegister(); });
+})();
+
+/* ============================================================
+ *  四、星座数据（12 星座，重新编写）
+ * ============================================================ */
+var SIGNS = [
+  { name: '白羊座', symbol: '♈', start: [3, 21], end: [4, 19],
+    personality: '天生行动派，热情直率、敢想敢干，精力像春天第一声惊雷；偶尔冲动，但从不缺重头再来的勇气。',
+    love: '爱得坦荡又炽烈，喜欢就直说；相处中要多一点耐心，少一点火药味，热情才烧得长久。',
+    career: '适合开拓性岗位与快节奏环境，冲锋在前是你最大的底气；记得留一步给复盘。',
+    color: '红色', number: '7', motto: '勇敢的人先享受世界。' },
+  { name: '金牛座', symbol: '♉', start: [4, 20], end: [5, 20],
+    personality: '稳重务实，认准的事一步一个脚印；对美食与美好事物有天生的鉴赏力，安全感来自确定感。',
+    love: '慢热但长情，用陪伴代替甜言蜜语；一旦认定，就打算把日子过成细水长流。',
+    career: '擅长需要耐性与手感的工作，理财与匠人精神是你的护城河；警惕过于求稳而错过新机会。',
+    color: '抹茶绿', number: '6', motto: '慢慢来，比较快。' },
+  { name: '双子座', symbol: '♊', start: [5, 21], end: [6, 21],
+    personality: '好奇心是永动机，反应快、点子多，聊天永远不冷场；兴趣广泛，偶尔三分钟热度。',
+    love: '有趣的灵魂互相吸引，要的是能聊到一块儿的伴侣；给彼此空间，新鲜感才不会过期。',
+    career: '信息型与创意型工作的宠儿，多线操作能力强；把广度沉淀成一项专长会更值钱。',
+    color: '柠檬黄', number: '3', motto: '世界那么大，都想试试看。' },
+  { name: '巨蟹座', symbol: '♋', start: [6, 22], end: [7, 22],
+    personality: '温柔细腻，共情力满分，是把家放在心尖上的人；情绪如潮汐，需要被善待也需要自我关照。',
+    love: '爱是照顾与被照顾，你的体贴让人如归；记得别把委屈都往肚里咽。',
+    career: '适合需要温度与细心的领域，团队里的黏合剂；直觉敏锐，是很好的倾听者与协作者。',
+    color: '月白色', number: '2', motto: '温柔，也是一种力量。' },
+  { name: '狮子座', symbol: '♌', start: [7, 23], end: [8, 22],
+    personality: '自带聚光灯，慷慨大方、目标感强，天生爱当主心骨；面子要里子也要，赞美是燃料。',
+    love: '爱得隆重又护短，喜欢被崇拜也愿意把最好的捧给你；放下一点骄傲，会更亲密。',
+    career: '天生的组织者与舞台型选手，敢拍板也敢担责；小心独断，多听一句逆耳言。',
+    color: '金色', number: '1', motto: '把自己活成一束光。' },
+  { name: '处女座', symbol: '♍', start: [8, 23], end: [9, 22],
+    personality: '细节控兼逻辑控，做事有条理、追求把事情做对；对自己要求高，也请对己宽容一点。',
+    love: '爱藏在行动里：记得你的忌口、提醒你带伞；嘴硬心软是常态，直说会更甜。',
+    career: '流程优化与质量把控的天花板，靠谱就是你的名片；避免在细节里迷路，抓大放小。',
+    color: '雾霾蓝', number: '5', motto: '把简单的事做到极致。' },
+  { name: '天秤座', symbol: '♎', start: [9, 23], end: [10, 23],
+    personality: '优雅随和，天生懂平衡与分寸，审美在线人缘好；选择困难时，请相信第一直觉。',
+    love: '恋爱里的氛围感大师，重视平等与体面；别为了和谐委屈自己，说出需求不丢人。',
+    career: '适合协作、公关与美学相关领域，是天生的协调者；决策时果断些，机会不等人。',
+    color: '珊瑚粉', number: '8', motto: '美，是认真生活的证据。' },
+  { name: '天蝎座', symbol: '♏', start: [10, 24], end: [11, 22],
+    personality: '外冷内热，洞察力惊人，认定的事不达目的不罢休；爱憎分明，信任一旦给出就很深。',
+    love: '爱得深沉且专一，占有欲是把双刃剑；多一份坦诚，少一份试探。',
+    career: '擅长深度钻研与绝地反击，抗压能力顶级；学会放手授权，别什么都自己扛。',
+    color: '酒红色', number: '9', motto: '向内扎根，向外开花。' },
+  { name: '射手座', symbol: '♐', start: [11, 23], end: [12, 21],
+    personality: '乐观自由，天生爱远方，幽默感是最好的社交货币；讨厌束缚，追求意义感。',
+    love: '要的是并肩看世界的伙伴，不是拴住彼此的绳子；给自由，反而走得近。',
+    career: '适合探索、差旅、教学与传播类工作，视野是你的资产；深挖一处，也是风景。',
+    color: '青草绿', number: '12', motto: '人生是旷野，不是轨道。' },
+  { name: '摩羯座', symbol: '♑', start: [12, 22], end: [1, 19],
+    personality: '低调的野心家，自律到可怕，用时间换高度；习惯把情绪调成静音，也值得被温柔以待。',
+    love: '不善甜言但行动扎实，规划里全是对未来的诚意；偶尔浪漫一下，天不会塌。',
+    career: '长期主义者，爬坡耐力无人能敌；记得抬头看路，也记得犒劳自己。',
+    color: '大地棕', number: '4', motto: '每一级台阶，都算数。' },
+  { name: '水瓶座', symbol: '♒', start: [1, 20], end: [2, 18],
+    personality: '脑洞清奇、独立思考，朋友眼里的怪天才；规则是用来理解的，不一定是用来遵守的。',
+    love: '精神共鸣大过形式，先做朋友再爱人；亲密而不黏腻，是你们的最佳距离。',
+    career: '创新与前沿领域的原住民，点子领先半个身位；落地执行需要一位好搭档。',
+    color: '电光紫', number: '11', motto: '与众人同行，走自己的路。' },
+  { name: '双鱼座', symbol: '♓', start: [2, 19], end: [3, 20],
+    personality: '浪漫做梦家，想象力丰富、心肠柔软，艺术的宠儿；情绪细腻如海，也容易共情过载。',
+    love: '爱里有滤镜也有诗意，渴望被读懂；现实与梦境之间，给自己留一艘小船。',
+    career: '适合创意、疗愈与艺术表达，感受力是你的天赋；给幻想配上执行，就成了作品。',
+    color: '海盐蓝', number: '10', motto: '做梦的人，也在造梦。' }
+];
+
+function getSign(m, d) {
+  var v = m * 100 + d;
+  return SIGNS.find(function (s) {
+    var a = s.start[0] * 100 + s.start[1];
+    var b = s.end[0] * 100 + s.end[1];
+    return a <= b ? (v >= a && v <= b) : (v >= a || v <= b); // 摩羯座跨年
+  });
+}
+
+function renderSign(sign) {
+  $('#zodiacResult').innerHTML =
+    '<div class="result-card">' +
+      '<h3>' + sign.symbol + ' ' + sign.name + '<small>' +
+        sign.start.join('.') + ' - ' + sign.end.join('.') + '</small></h3>' +
+      '<div class="info-grid">' +
+        '<div class="info-block"><h4>🌟 性格特质</h4><p>' + sign.personality + '</p></div>' +
+        '<div class="info-block"><h4>💞 爱情运</h4><p>' + sign.love + '</p></div>' +
+        '<div class="info-block"><h4>💼 事业运</h4><p>' + sign.career + '</p></div>' +
+        '<div class="info-block"><h4>🍀 幸运密码</h4><p>幸运色：' + sign.color + '<br>幸运数字：' + sign.number + '<br>星座宣言：' + sign.motto + '</p></div>' +
+      '</div>' +
+    '</div>';
+}
+
+function analyzeByDate() {
+  var v = $('#birthDate').value;
+  if (!v) { toast('请先选择出生日期'); return; }
+  var parts = v.split('-');
+  var sign = getSign(parseInt(parts[1], 10), parseInt(parts[2], 10));
+  if (!sign) { toast('未能识别星座，请检查日期'); return; }
+  renderSign(sign);
+  addHistory({
+    type: 'zodiac',
+    title: sign.name + ' · ' + sign.start.join('.') + '-' + sign.end.join('.'),
+    summary: '幸运色 ' + sign.color + ' · 幸运数字 ' + sign.number
+  });
+}
+
+$('#zodiacBtn').addEventListener('click', analyzeByDate);
+$('#birthDate').addEventListener('keydown', function (e) { if (e.key === 'Enter') analyzeByDate(); });
+
+/* 十二星座速览：点击直接出结果 */
+SIGNS.forEach(function (sign) {
+  var b = document.createElement('button');
+  b.className = 'pill';
+  b.type = 'button';
+  b.textContent = sign.symbol + ' ' + sign.name;
+  b.addEventListener('click', function () {
+    renderSign(sign);
+    addHistory({
+      type: 'zodiac',
+      title: sign.name + ' · ' + sign.start.join('.') + '-' + sign.end.join('.'),
+      summary: '幸运色 ' + sign.color + ' · 幸运数字 ' + sign.number
+    });
+  });
+  $('#zodiacPills').appendChild(b);
+});
+
+/* ============================================================
+ *  五、周公解梦词条库（重新编写）
+ * ============================================================ */
+var DREAMS = [
+  { k: ['蛇', '蟒', '毒蛇'], title: '梦见蛇',
+    text: '民俗中蛇主"财"与"变"：缠身的蛇常被解作身边纠葛或潜在压力，游走的蛇则被视为财运将至。心理学上多象征欲望与直觉，不必惊慌，留意让你不安的人和事即可。' },
+  { k: ['水', '洪水', '大河', '溺水', '游泳'], not: ['薪水', '水杯'], title: '梦见水',
+    text: '水主情绪与运势的流动：清水、平缓的水多主心境澄澈、诸事顺畅；浊水、洪水则提示情绪淤积或压力过载。给情绪找个出口，如倾诉或运动。' },
+  { k: ['掉牙', '牙齿', '牙掉了', '拔牙'], title: '梦见掉牙',
+    text: '传统解法里与亲人的牵挂、口舌是非相关；现代心理学多解为"失控感"或成长蜕变——像换牙一样告别旧阶段。关心一下家人，也给自己松松绑。' },
+  { k: ['飞', '飞翔', '飞起来', '天空'], not: ['飞机'], title: '梦见飞翔',
+    text: '多主解脱与上升：摆脱了地心引力，象征现实中的束缚正在松开，事业与信心都在爬坡。这是个"高走"的梦，适合推进搁置已久的计划。' },
+  { k: ['追', '追赶', '逃跑', '被追'], not: ['追星'], title: '梦见被追赶',
+    text: '典型的压力之梦：梦里逃的，往往是现实里拖着没办的事。与其回头看清"追者"，不如把那件一直悬着的事拆小、办掉，梦自然会停。' },
+  { k: ['考试', '答题', '考场', '交卷'], title: '梦见考试',
+    text: '多与"被评价"的焦虑有关，哪怕早已离开考场也会梦到。常出现在面临考核、竞争或新挑战时——是紧张，不是凶兆，说明你在意且在意得有价值。' },
+  { k: ['去世', '死人', '死亡', '棺材'], title: '梦见死亡',
+    text: '民俗有"梦死得生"之说，棺材更被解作"官财"，多为吉兆；心理学上多象征告别与重生——一段关系、一个阶段正在翻篇。思念故人者，多是想你了。' },
+  { k: ['鱼', '钓鱼', '抓鱼', '大鱼'], not: ['鱼缸'], title: '梦见鱼',
+    text: '"鱼"通"余"，民俗里是数一数二的吉梦：主财运有余、好事将近。抓鱼、得鱼皆宜，鱼儿游走也不必可惜——机会嘛，总会有下一条。' },
+  { k: ['怀孕', '生子', '生孩子', '婴儿', '宝宝'], title: '梦见怀孕生子',
+    text: '未必关乎真实生育，更多象征"新事物在孕育"：新计划、新关系、新的自己正在成形。适合播种，不宜急收，静待花开。' },
+  { k: ['火', '着火', '火灾', '火焰'], not: ['火车', '火锅'], title: '梦见火',
+    text: '火主"红火"也主情绪：旺而不伤人的火，多主事业兴旺、运势上行；失控的火则提示愤怒或焦虑正在烧灼你。让火在灶里烧，别在心上烧。' },
+  { k: ['钱', '金子', '钱财', '捡钱', '发财'], title: '梦见钱财',
+    text: '日有所思：多与安全感和近期用度压力相关。捡钱之梦民俗视为偏财之兆，醒来不如务实理财；心理上，它常在提醒你"想要掌控感"。' },
+  { k: ['结婚', '婚礼', '新娘', '新郎'], title: '梦见婚礼',
+    text: '多象征"结合与承诺"：一段关系走向新阶段，或两个念头在心里达成和解。未婚者梦之，民俗主良缘将近；已婚者梦之，多为珍惜当下的甜。' },
+  { k: ['雨', '下雨', '暴雨', '淋雨'], not: ['雨伞'], title: '梦见下雨',
+    text: '雨主情绪的释放与滋养：细雨绵绵主润泽与转机，暴雨倾盆则像积攒已久的眼泪终于落下。雨过自会天晴，哭一场也没什么不好。' },
+  { k: ['山', '爬山', '上山', '山顶'], not: ['火山'], title: '梦见爬山',
+    text: '目标与挑战之梦：爬得吃力，说明目标够分量；登上山顶，主功成名就、视野开阔。半途而废也不必自责——休息一下，路还在脚下。' },
+  { k: ['蛋', '鸡蛋', '破壳'], not: ['坏蛋', '脸蛋'], title: '梦见蛋',
+    text: '孕育与新机之象：完整的蛋主"机会在孵化"，破壳而出主新生与突破；碎蛋则提醒——有想法要趁早护住，别让它碎在犹豫里。' }
+];
+
+function matchDreams(text) {
+  return DREAMS.filter(function (d) {
+    /* 命中关键词，且未命中排除词（防止「火车」误命中「火」这类单字误报） */
+    return d.k.some(function (w) { return text.indexOf(w) !== -1; }) &&
+      !(d.not || []).some(function (w) { return text.indexOf(w) !== -1; });
+  }).slice(0, 3);
+}
+
+$('#dreamBtn').addEventListener('click', function () {
+  var text = $('#dreamText').value.trim();
+  if (!text) { toast('先描述一下你梦见了什么吧'); return; }
+
+  var hits = matchDreams(text);
+  var html = '<div class="result-card"><h3>💭 解梦结果</h3>' +
+             '<p class="dream-echo">你梦见了：' + escapeHtml(text.length > 60 ? text.slice(0, 60) + '…' : text) + '</p>';
+
+  if (hits.length) {
+    html += hits.map(function (d) {
+      return '<div class="dream-item"><h4>' + d.title + '</h4><p>' + d.text + '</p></div>';
+    }).join('');
+  } else {
+    html += '<div class="dream-item"><h4>🌙 一场独属于你的梦</h4>' +
+            '<p>词条库里没有找到对应的梦境意象。民俗认为"梦无定解，境由心生"——它更可能是你近期情绪的投影：梦是安静的，醒来的你才是答案。</p></div>';
+  }
+
+  html += '<p class="dream-tip">解析取材于民俗"周公解梦"与常见心理学隐喻，仅供娱乐参考，不具备科学依据。</p></div>';
+  $('#dreamResult').innerHTML = html;
+
+  if (hits.length) {
+    addHistory({
+      type: 'dream',
+      title: hits.map(function (d) { return d.title.replace('梦见', ''); }).join('、'),
+      summary: hits[0].text.slice(0, 26) + '…'
+    });
+  } else {
+    addHistory({
+      type: 'dream',
+      title: '一场独属于你的梦',
+      summary: '词条库暂无对应意象，境由心生'
+    });
+  }
+});
+
+/* ============================================================
+ *  六、历史记录（localStorage，仅登录用户可见）
+ * ============================================================ */
+var historyFilter = 'all';
+
+function loadHistory() {
+  try {
+    var list = JSON.parse(localStorage.getItem(HKEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) { return []; }
+}
+
+function addHistory(entry) {
+  var list = loadHistory();
+  list.unshift({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    time: Date.now(),
+    type: entry.type,
+    title: entry.title,
+    summary: entry.summary
+  });
+  if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+  try { localStorage.setItem(HKEY, JSON.stringify(list)); } catch (e) { /* 存储满时静默跳过 */ }
+  renderHistory();
+}
+
+function renderHistory() {
+  var wrap = $('#historyList');
+  var all = loadHistory();
+  var list = all.filter(function (item) {
+    return historyFilter === 'all' || item.type === historyFilter;
+  });
+
+  if (!list.length) {
+    wrap.innerHTML = '<p class="empty">' + (all.length ? '当前筛选下暂无记录 🌙' : '还没有记录，去测测星座或解个梦吧 ✨') + '</p>';
+    return;
+  }
+
+  wrap.innerHTML = list.map(function (item) {
+    var badge = item.type === 'zodiac' ? '♈' : '💭';
+    return '<div class="h-item">' +
+      '<div class="h-badge">' + badge + '</div>' +
+      '<div class="h-body">' +
+        '<div class="h-title">' + escapeHtml(item.title) + '</div>' +
+        '<div class="h-sub">' + escapeHtml(item.summary) + ' · ' + formatTime(item.time) + '</div>' +
+      '</div>' +
+      '<button class="h-del" data-del="' + escapeHtml(item.id) + '" title="删除该条记录" aria-label="删除该条记录">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+$('#historyList').addEventListener('click', function (e) {
+  var btn = e.target.closest('.h-del');
+  if (!btn) return;
+  var id = btn.dataset.del;
+  localStorage.setItem(HKEY, JSON.stringify(loadHistory().filter(function (item) { return item.id !== id; })));
+  renderHistory();
+  toast('已删除该条记录');
+});
+
+$('#clearHistory').addEventListener('click', function () {
+  if (!loadHistory().length) { toast('当前没有可清空的记录'); return; }
+  if (window.confirm('确定要清空全部历史记录吗？此操作不可恢复。')) {
+    localStorage.removeItem(HKEY);
+    renderHistory();
+    toast('历史记录已清空 🧹');
+  }
+});
+
+$all('.h-filter[data-filter]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    $all('.h-filter[data-filter]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    historyFilter = btn.dataset.filter;
+    renderHistory();
+  });
+});
+
+/* ============================================================
+ *  七、功能视图页签切换 + 导航入口
+ * ============================================================ */
+$all('.tab').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    $all('.tab').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+    });
+    ['zodiac', 'dream', 'history'].forEach(function (name) {
+      $('#panel-' + name).classList.toggle('hidden-view', name !== btn.dataset.tab);
+    });
+    if (btn.dataset.tab === 'history') renderHistory();
+  });
+});
+
+function openTab(name) {
+  showView('App');
+  var target = document.querySelector('.tab[data-tab="' + name + '"]');
+  if (target) target.click();
+}
+
+/* 导航首屏两个按钮 → 进入对应功能；品牌名 → 回首屏 */
+$('#navZodiac').addEventListener('click', function () { openTab('zodiac'); });
+$('#navDream').addEventListener('click', function () { openTab('dream'); });
+$('#brandHome').addEventListener('click', function () { showView('Nav'); });
+
+/* ============================================================
+ *  八、启动：按登录态决定首屏
+ * ============================================================ */
+renderUserAreas();
+if (sessionStorage.getItem(CURRENT_KEY)) {
+  showView('Nav');          /* 已登录：导航首屏 */
+} else {
+  showView('Auth');         /* 未登录：登录页 */
+}
+</script>
+</body>
+</html>
